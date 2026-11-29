@@ -29,7 +29,11 @@ loader = re.compile(
 assert loader.search(html), "pdf.js loader block not found"
 html = loader.sub(lambda m: inline("pdf.min.js") + "\n" + inline("pdf.worker.min.js"), html, count=1)
 
-for name in ("pdf-lib.min.js", "jszip.min.js", "Sortable.min.js"):
+lazy = '<!-- lazy: pdf-lib.min.js jszip.min.js (loaded on first use; the single-file build inlines them here) -->'
+assert lazy in html, "lazy marker not found"
+html = html.replace(lazy, inline("pdf-lib.min.js") + "\n" + inline("jszip.min.js"))
+
+for name in ("Sortable.min.js",):
     tag = f'<script src="lib/{name}"></script>'
     assert tag in html, tag
     html = html.replace(tag, inline(name))

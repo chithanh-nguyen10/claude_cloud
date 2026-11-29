@@ -86,12 +86,21 @@ document.addEventListener('click', (e) => {
 });
 
 /* Wire inputs: run fn on input events of listed ids, re-run on language change */
+/* A card inside a hidden tab or section is not computed until it is shown (keeps the first load fast);
+   it is marked dirty and runs once when its section appears. */
 function wire(ids, fn, ms) {
-  const run = () => { try { fn(); } catch (e) { console.error(e); } };
+  const el0 = ids.map((id) => document.getElementById(id)).find(Boolean);
+  const visible = () => !el0 || !el0.closest('[data-sec-panel][hidden], [data-tabpanel][hidden]');
+  let dirty = false;
+  const exec = () => { dirty = false; try { fn(); } catch (e) { console.error(e); } };
+  const run = () => { if (visible()) exec(); else dirty = true; };
   const d = debounce(run, ms === undefined ? 120 : ms);
   ids.forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('input', d); });
   I18N.onChange(run);
   global.UI._runners.push(run);
+  const onShow = () => { if (dirty && visible()) exec(); };
+  document.addEventListener('tabshow', onShow);
+  document.addEventListener('secshow', onShow);
   run();
   return run;
 }

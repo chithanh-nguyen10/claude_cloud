@@ -532,7 +532,22 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 'use strict';
 const $ = (s) => document.querySelector(s);
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js';
-const { PDFDocument } = PDFLib;
+/* pdf-lib (~520 KB) and JSZip are only needed to build files: load them after the page is up */
+const lazyLibs = {};
+function loadLib(name, globalName) {
+  if (window[globalName]) return Promise.resolve();
+  return lazyLibs[name] || (lazyLibs[name] = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'lib/' + name; s.onload = res;
+    s.onerror = () => { delete lazyLibs[name]; rej(new Error('Không tải được ' + name)); };
+    document.head.appendChild(s);
+  }));
+}
+let PDFDocument = window.PDFLib ? PDFLib.PDFDocument : null;
+async function needPdfLib() { await loadLib('pdf-lib.min.js', 'PDFLib'); PDFDocument = PDFLib.PDFDocument; }
+const needZip = () => loadLib('jszip.min.js', 'JSZip');
+// warm them up once the page is idle so exporting stays instant
+(window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => { needPdfLib().catch(() => {}); needZip().catch(() => {}); });
 
 /* ================= Tiện ích chung ================= */
 function toast(msg, kind = '') {
@@ -630,6 +645,7 @@ async function renderPage(pdf, num, canvas, cssWidth) {
 
 /* File mẫu (để thử nhanh) */
 async function makeSample(label, count, color) {
+  await needPdfLib();
   const { StandardFonts, rgb } = PDFLib;
   const doc = await PDFDocument.create();
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -818,6 +834,7 @@ $('#splitExport').onclick = async () => {
   const each = $('#outEach').checked;
   busy('Đang tách trang…'); await nextFrame();
   try {
+    await needPdfLib(); if ($('#outEach').checked) await needZip();
     const src = await PDFDocument.load(S.bytes, { ignoreEncryption: true });
     if (!each) {
       const doc = await PDFDocument.create();
@@ -987,6 +1004,7 @@ $('#mergeExport').onclick = async () => {
   try { plan = mergePlan(true).plan; } catch (e) { toast(e.message, 'error'); return; }
   busy('Đang ghép…'); await nextFrame();
   try {
+    await needPdfLib();
     const out = await PDFDocument.create();
     for (let i = 0; i < plan.length; i++) {
       const { f, pages } = plan[i];

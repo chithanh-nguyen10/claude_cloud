@@ -20,6 +20,7 @@ function wireSubnav(nav) {
     const b = e.target.closest('[data-sec]'); if (!b) return;
     $$('[data-sec]', nav).forEach((x) => x.setAttribute('aria-current', String(x === b)));
     $$('[data-sec-panel]', panel).forEach((p) => { p.hidden = p.dataset.secPanel !== b.dataset.sec; });
+    document.dispatchEvent(new CustomEvent('secshow', { detail: b.dataset.sec }));
     const grp = b.dataset.group || 'base';
     $$('[data-for-group]', panel).forEach((el) => { el.hidden = el.dataset.forGroup !== grp; });
     window.scrollTo({ top: 0 });

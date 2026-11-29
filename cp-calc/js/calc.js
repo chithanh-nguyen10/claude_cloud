@@ -544,10 +544,9 @@ function makeLoopCounter() {
     envVals.forEach((v, i) => (vals[i] = v));
     let used = 0;
     const base = envNames.length;
-    const args = () => Array.from(vals);
     function rec(d) {
-      const c = comp[d], a = args();
-      const from = c.from(...a), to = c.to(...a), step = c.step(...a);
+      const c = comp[d];
+      const from = c.from.arr(vals), to = c.to.arr(vals), step = c.step.arr(vals);
       if (!(c.mul ? step > 1 : step > 0) || !Number.isFinite(step)) throw { key: 'loop.badStep' };
       if (d === D - 1) {
         if (c.mul) {

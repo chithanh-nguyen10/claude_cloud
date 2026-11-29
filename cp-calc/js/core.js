@@ -532,11 +532,19 @@ const SUMINVP_EXACT = 2e7;
 function sumInvPrimes(n) {
   n = Math.floor(toNum(n));
   if (n <= SUMINVP_EXACT) {
-    const s = new Uint8Array(n + 1); let acc = 0;
-    for (let i = 2; i <= n; i++) {
-      if (!s[i]) { acc += 1 / i; if (i * i <= n) for (let j = i * i; j <= n; j += i) s[j] = 1; }
+    if (sumInvPrimes.cache && sumInvPrimes.cache.n === n) return sumInvPrimes.cache.r;
+    // odd-only sieve: index k stands for 2k+1 (half the memory and work)
+    const m = (n - 1) >> 1, s = new Uint8Array(m + 1);
+    let acc = n >= 2 ? 0.5 : 0;
+    for (let k = 1; k <= m; k++) {
+      if (s[k]) continue;
+      const p = 2 * k + 1;
+      acc += 1 / p;
+      if (p * p <= n) for (let j = (p * p - 1) >> 1; j <= m; j += p) s[j] = 1;
     }
-    return { value: acc, exact: true };
+    const r = { value: acc, exact: true };
+    sumInvPrimes.cache = { n, r };
+    return r;
   }
   return { value: Math.log(Math.log(n)) + 0.2614972128476428, exact: false };
 }
@@ -914,15 +922,22 @@ function compileFloat(ast, varNames) {
   try { code = gen(ast); } catch (e) { throw e; }
   if (code === null || code.includes('null')) {
     // fallback: generic evaluation
-    return (...vals) => {
+    const slow = (...vals) => {
       const env = {}; varNames.forEach((v, i) => (env[v] = vals[i]));
       return toNum(unwrap(evaluate(ast, env)));
     };
+    slow.arr = (a) => slow(...a);
+    return slow;
   }
   fns.fact = (x) => Math.exp(lgammaApprox(x + 1));
   // eslint-disable-next-line no-new-func
   const f = new Function('F', ...varNames.map((v) => 'v_' + v), 'return ' + code + ';');
-  return (...vals) => f(fns, ...vals);
+  const out = (...vals) => f(fns, ...vals);
+  // same function reading its arguments from an array (hot loops: no allocation per call)
+  // eslint-disable-next-line no-new-func
+  const fa = new Function('F', 'a', (varNames.length ? 'const ' + varNames.map((v, i) => 'v_' + v + '=a[' + i + ']').join(',') + ';' : '') + 'return ' + code + ';');
+  out.arr = (a) => fa(fns, a);
+  return out;
 }
 
 /* ---------------- Formatting ---------------- */
