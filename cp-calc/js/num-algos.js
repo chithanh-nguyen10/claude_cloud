@@ -355,7 +355,11 @@ function builtins(F) {
   const one = (args, ev, name) => { if (args.length !== 1) throw NE('err.arity', { fn: name, n: 1 }); return ev(args[0]); };
   const needPoly = (x, fn) => { if (!isPoly(x)) throw NE('num.needPoly', { fn }); return x; };
   const needMat = (x, fn) => { if (!isMat(x)) throw NE('num.needMat', { fn }); return x; };
-  const intArg = (x, fn) => { if (isMat(x) || isPoly(x) || !F.isInt(x)) throw NE('err.needInt', { fn }); return Number(F.toBig(x)); };
+  const intArg = (x, fn) => { if (isMat(x) || isPoly(x) || N.isSer(x) || !F.isInt(x)) throw NE('err.needInt', { fn }); return Number(F.toBig(x)); };
+  // evaluate with a larger default series length (only grows it)
+  const withN = (n, f) => { const old = N.SER.N; N.SER.N = Math.max(old, n); try { return f(); } finally { N.SER.N = old; } };
+  const isNumR = (x) => F.mode === 'real' && typeof x === 'number';
+  const serArg = (x, fn) => { if (N.isSer(x)) return x; if (isPoly(x)) return N.toSer(F, x, N.SER.N); throw NE('num.needPoly', { fn }); };
   return {
     I: (a, ev) => { const n = intArg(one(a, ev, 'I'), 'I'); if (n < 1 || n > 200) throw NE('num.badSize', {}); return N.matIdentity(F, n); },
     zeros: (a, ev) => {
@@ -367,10 +371,12 @@ function builtins(F) {
     transpose: (a, ev) => { const A = needMat(one(a, ev, 'transpose'), 'transpose'); return new Mat(A.a[0].map((_, j) => A.a.map((r) => r[j]))); },
     det: (a, ev) => det(F, needMat(one(a, ev, 'det'), 'det')),
     inv: (a, ev) => inverse(F, needMat(one(a, ev, 'inv'), 'inv')),
-    deriv: (a, ev) => N.pderiv(F, needPoly(one(a, ev, 'deriv'), 'deriv')),
+    deriv: (a, ev) => { const x = one(a, ev, 'deriv'); return N.isSer(x) ? N.serDeriv(F, x) : N.pderiv(F, needPoly(x, 'deriv')); },
     integ: (a, ev) => {
       if (a.length !== 1 && a.length !== 3) throw NE('err.arity', { fn: 'integ', n: '1 / 3' });
-      const P = needPoly(ev(a[0]), 'integ'), G = N.pinteg(F, P);
+      const x0 = ev(a[0]);
+      if (N.isSer(x0)) { if (a.length !== 1) throw NE('err.arity', { fn: 'integ', n: 1 }); return N.serInteg(F, x0); }
+      const P = needPoly(x0, 'integ'), G = N.pinteg(F, P);
       if (a.length === 1) return G;
       return F.sub(N.peval(F, G, ev(a[2])), N.peval(F, G, ev(a[1])));
     },
@@ -382,7 +388,26 @@ function builtins(F) {
       return new Disp(null, 'q = ' + N.polyStr(F, r.q, true) + ' ; r = ' + N.polyStr(F, r.r, true), 'divmod', r);
     },
     deg: (a, ev) => F.from(BigInt(needPoly(one(a, ev, 'deg'), 'deg').deg)),
-    coef: (a, ev) => { if (a.length !== 2) throw NE('err.arity', { fn: 'coef', n: 2 }); const P = needPoly(ev(a[0]), 'coef'), k = intArg(ev(a[1]), 'coef'); return P.c[k] !== undefined ? P.c[k] : F.zero; },
+    coef: (a, ev) => {
+      if (a.length !== 2) throw NE('err.arity', { fn: 'coef', n: 2 });
+      const k = intArg(ev(a[1]), 'coef');
+      if (k < 0) throw NE('err.needInt', { fn: 'coef' });
+      if (k >= N.SER.MAX) throw NE('num.serMax', { max: N.SER.MAX });
+      // compute series in the argument with enough terms for x^k: coef(1/(1 - x - x^2), 100)
+      const P = withN(k + 1, () => ev(a[0]));
+      if (N.isSer(P)) { if (k >= P.N) throw NE('num.serPrec', { k, n: P.N }); return P.c[k]; }
+      needPoly(P, 'coef'); return P.c[k] !== undefined ? P.c[k] : F.zero;
+    },
+    series: (a, ev) => {
+      if (a.length < 1 || a.length > 2) throw NE('err.arity', { fn: 'series', n: '1-2' });
+      const n = a.length > 1 ? intArg(ev(a[1]), 'series') : N.SER.N;
+      if (n < 1 || n > N.SER.MAX) throw NE('num.serMax', { max: N.SER.MAX });
+      return N.toSer(F, withN(n, () => ev(a[0])), n);
+    },
+    // on a series / polynomial: formal power series; on a number in Real mode: the usual function
+    exp: (a, ev) => { const x = one(a, ev, 'exp'); return isNumR(x) ? Math.exp(x) : N.serExp(F, serArg(x, 'exp')); },
+    ln: (a, ev) => { const x = one(a, ev, 'ln'); return isNumR(x) ? Math.log(x) : N.serLog(F, serArg(x, 'ln')); },
+    sqrt: (a, ev) => { const x = one(a, ev, 'sqrt'); return isNumR(x) ? Math.sqrt(x) : N.serSqrt(F, serArg(x, 'sqrt')); },
     roots: (a, ev) => {
       const P = needPoly(one(a, ev, 'roots'), 'roots');
       const rs = roots(F, P);

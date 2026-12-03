@@ -139,7 +139,8 @@ Nằm trong tab Calculator, nhóm **Numerical** ở thanh mục bên trái. Ch�
 Các mục:
 - **Ma trận & đa thức** (sổ tay đặt biến được):
   - Ma trận: `A = [1 2; 3 4]`, `A + B`, `A * B`, `A^n` (n đến 1e18), `I(n)`, `zeros`, `transpose`, `det`, `inv`.
-  - Đa thức đặt tên ẩn tuỳ ý: `P(x) = 3x^2 - 2x + 1`, `Q(t) = …`. Có `+ − *`, `P / Q` (chia hết ra thương, không hết ra thương và dư), `P % Q`, `divmod`, `quo`, `rem`, `gcd`, `deriv`, `integ(P)`, `integ(P, a, b)`, `P(5)`, `P(Q)`, `P(A)`.
+  - Đa thức đặt tên ẩn tuỳ ý: `P(x) = 3x^2 - 2x + 1`, `Q(t) = …`. Có `+ − *`, `P / Q` (chia hết ra đa thức, không hết ra chuỗi lũy thừa), `P % Q`, `divmod`, `quo`, `rem`, `gcd`, `deriv`, `integ(P)`, `integ(P, a, b)`, `P(5)`, `P(Q)`, `P(A)`.
+  - Chuỗi lũy thừa hình thức: `1/(1 - x)`, `(1 - x)^-2`, `(1 - sqrt(1 - 4x))/(2x)` (mặc định 20 hệ số, hiện kèm O(x²⁰)); `series(f, n)`, `coef(f, k)` (tự tính đủ dài), `exp`, `ln`, `sqrt`, `deriv`, `integ`.
   - `roots(P)` cho nghiệm thực và phức kèm bội. Ở chế độ Chính xác, nghiệm hữu tỉ được ghi đúng dạng phân số.
   - Chữ cái chưa định nghĩa được hiểu là ẩn của đa thức, vd `(x+1)^5`.
 - **Hệ phương trình tuyến tính:** khử Gauss. Nhập dạng phương trình `2x + 3y - z = 5` hoặc ma trận mở rộng. Kết quả là nghiệm duy nhất, vô nghiệm, hoặc nghiệm tổng quát theo các ẩn tự do (chế độ modulo cho cả số nghiệm). Modulo 2 dùng cho hệ XOR.

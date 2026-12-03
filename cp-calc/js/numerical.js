@@ -26,7 +26,7 @@ I18N.add({
     'num.badMod': 'M phải ≥ 2', 'num.noInverse': '{a} không có nghịch đảo modulo {m}', 'num.notExact': 'Không đổi được "{v}" thành phân số', 'num.dimMul': 'Không nhân được: {a} × {b}', 'num.notSquare': 'Cần ma trận vuông (đang là {a})',
     'num.negPow': 'Số mũ phải ≥ 0', 'num.dimAdd': 'Không {op} được hai ma trận khác kích thước: {a} và {b}', 'num.varMismatch': 'Hai đa thức khác tên ẩn ({a} và {b})', 'num.tooBigPoly': 'Đa thức quá lớn',
     'num.needPrime': 'Phép này cần M nguyên tố (M = {m})', 'num.integMod': 'Không chia được cho {k} trong modulo này', 'num.badOp': 'Không {op} được {a} với {b}', 'num.dispUse': 'Kết quả "{name}" chỉ để xem, không tính tiếp được',
-    'num.noFact': 'Không dùng ! ở đây', 'num.noIndex': 'Không dùng a[i] ở đây', 'num.useDivmod': 'Dùng quo(P, Q) hoặc divmod(P, Q)', 'num.noBit': 'Phép bit chỉ có ở Máy tính', 'num.intExp': 'Số mũ phải là số nguyên', 'num.emptyMat': 'Ma trận rỗng',
+    'num.noFact': 'Không dùng ! ở đây', 'num.noIndex': 'Không dùng a[i] ở đây', 'num.useDivmod': 'Dùng quo(P, Q) hoặc divmod(P, Q)', 'nm.serTerms': 'chuỗi lũy thừa, {n} hệ số đầu', 'num.serInv': 'Chuỗi có hệ số tự do bằng 0 nên không nghịch đảo được', 'num.serLaurent': 'Mẫu bắt đầu từ x^{k} nhưng tử thì không, kết quả không phải chuỗi lũy thừa (thử divmod)', 'num.serExp': 'exp cần chuỗi có hệ số tự do bằng 0', 'num.serLog': 'ln cần chuỗi có hệ số tự do bằng 1', 'num.serSqrt': 'Không lấy căn được (hệ số đầu phải là số chính phương, bậc đầu chẵn; Modulo cần hệ số đầu = 1)', 'num.serPrec': 'Chuỗi này chỉ biết {n} hệ số đầu, không có hệ số x^{k}. Viết thẳng coef(biểu thức, {k})', 'num.serMax': 'Tối đa {max} hệ số', 'num.noBit': 'Phép bit chỉ có ở Máy tính', 'num.intExp': 'Số mũ phải là số nguyên', 'num.emptyMat': 'Ma trận rỗng',
     'num.matEntry': 'Phần tử ma trận phải là số: "{x}"', 'num.ragged': 'Hàng {i} có {n} phần tử, các hàng khác có {w}', 'num.notPoly': '"{name}" không phải đa thức', 'num.manyFree': 'Có nhiều biến chưa định nghĩa: {v}',
     'num.rootsMod': 'Tìm nghiệm chỉ hỗ trợ chế độ Chính xác và Số thực', 'num.rootsConst': 'Đa thức hằng không có nghiệm để tìm', 'num.singular': 'Ma trận suy biến (det = 0), không có nghịch đảo',
     'num.nonLinear': 'Phương trình không tuyến tính', 'num.badEq': 'Phương trình có nhiều dấu "=": {l}', 'num.dupX': 'Trùng x = {x}', 'num.needPoly': '{fn} cần đa thức', 'num.needMat': '{fn} cần ma trận', 'num.badSize': 'Kích thước không hợp lệ',
@@ -53,7 +53,7 @@ I18N.add({
     'num.badMod': 'M must be ≥ 2', 'num.noInverse': '{a} has no inverse modulo {m}', 'num.notExact': 'Cannot turn "{v}" into a fraction', 'num.dimMul': 'Cannot multiply {a} × {b}', 'num.notSquare': 'Needs a square matrix (got {a})',
     'num.negPow': 'The exponent must be ≥ 0', 'num.dimAdd': 'Cannot {op} matrices of different sizes: {a} and {b}', 'num.varMismatch': 'The polynomials use different variables ({a} and {b})', 'num.tooBigPoly': 'Polynomial too large',
     'num.needPrime': 'This needs a prime M (M = {m})', 'num.integMod': 'Cannot divide by {k} with this modulus', 'num.badOp': 'Cannot {op} {a} and {b}', 'num.dispUse': 'Result "{name}" is for display only and cannot be used further',
-    'num.noFact': '! is not available here', 'num.noIndex': 'a[i] is not available here', 'num.useDivmod': 'Use quo(P, Q) or divmod(P, Q)', 'num.noBit': 'Bitwise operators are only in the Calculator', 'num.intExp': 'The exponent must be an integer', 'num.emptyMat': 'Empty matrix',
+    'num.noFact': '! is not available here', 'num.noIndex': 'a[i] is not available here', 'num.useDivmod': 'Use quo(P, Q) or divmod(P, Q)', 'nm.serTerms': 'power series, first {n} coefficients', 'num.serInv': 'The series has a zero constant term, so it has no inverse', 'num.serLaurent': 'The denominator starts at x^{k} but the numerator does not, so the result is not a power series (try divmod)', 'num.serExp': 'exp needs a series with a zero constant term', 'num.serLog': 'ln needs a series with constant term 1', 'num.serSqrt': 'No square root (the first coefficient must be a perfect square at an even power; Modulo needs it to be 1)', 'num.serPrec': 'This series only knows its first {n} coefficients, not x^{k}. Write coef(expression, {k}) directly', 'num.serMax': 'At most {max} coefficients', 'num.noBit': 'Bitwise operators are only in the Calculator', 'num.intExp': 'The exponent must be an integer', 'num.emptyMat': 'Empty matrix',
     'num.matEntry': 'Matrix entries must be numbers: "{x}"', 'num.ragged': 'Row {i} has {n} entries, the others have {w}', 'num.notPoly': '"{name}" is not a polynomial', 'num.manyFree': 'Several undefined variables: {v}',
     'num.rootsMod': 'Root finding works in Exact and Real modes only', 'num.rootsConst': 'A constant polynomial has no roots to find', 'num.singular': 'Singular matrix (det = 0), no inverse',
     'num.nonLinear': 'The equation is not linear', 'num.badEq': 'Several "=" in one equation: {l}', 'num.dupX': 'Repeated x = {x}', 'num.needPoly': '{fn} needs a polynomial', 'num.needMat': '{fn} needs a matrix', 'num.badSize': 'Invalid size',
@@ -68,14 +68,17 @@ const REF = [
   ['det(A)  inv(A)', 'Định thức, nghịch đảo', 'Determinant, inverse'],
   ['P(x) = 3x^2 - 2x + 1', 'Đa thức, đặt tên ẩn tuỳ ý: Q(t) = t^3 + 1', 'Polynomial with any variable name: Q(t) = t^3 + 1'],
   ['P + Q  P - Q  P * Q  P ^ k', 'Cộng, trừ, nhân, lũy thừa', 'Add, subtract, multiply, power'],
-  ['P / Q  P % Q  divmod(P, Q)', 'Chia: chia hết ra thương, không hết ra thương và dư; % là dư', 'Division: exact → quotient, otherwise quotient and remainder; % is the remainder'],
+  ['P / Q  P % Q  divmod(P, Q)', 'Chia hết ra đa thức; không hết ra chuỗi lũy thừa (như 1/(1 − x)). Thương và dư: divmod, % là dư', 'Exact division gives a polynomial; otherwise a power series (like 1/(1 − x)). Quotient and remainder: divmod, % is the remainder'],
+  ['1/(1 - x)  (1 - x)^-2  x/(1 - x - x^2)', 'Chuỗi lũy thừa hình thức, mặc định 20 hệ số đầu, hiện kèm O(x²⁰)', 'Formal power series, first 20 coefficients by default, shown with O(x²⁰)'],
+  ['series(f, n)  coef(f, k)', 'Lấy n hệ số đầu; hệ số của xᵏ (tự tính đủ dài, vd coef(1/(1 - x - x^2), 100))', 'First n coefficients; coefficient of xᵏ (computes enough terms, e.g. coef(1/(1 - x - x^2), 100))'],
+  ['exp(f)  ln(f)  sqrt(f)  deriv  integ', 'Hàm trên chuỗi: exp (hệ số tự do 0), ln (hệ số tự do 1), căn; đạo hàm, nguyên hàm', 'Series functions: exp (constant term 0), ln (constant term 1), square root; derivative, antiderivative'],
   ['quo(P, Q)  rem(P, Q)  gcd(P, Q)', 'Thương, dư, ước chung lớn nhất', 'Quotient, remainder, greatest common divisor'],
   ['deriv(P)  integ(P)  integ(P, a, b)', 'Đạo hàm, nguyên hàm, tích phân từ a đến b', 'Derivative, antiderivative, integral from a to b'],
   ['P(5)  P(Q)  P(A)', 'Giá trị tại số, hợp hai đa thức, đa thức của ma trận', 'Value at a number, composition, polynomial of a matrix'],
   ['roots(P)  deg(P)  coef(P, k)', 'Nghiệm thực / phức (kèm bội), bậc, hệ số của xᵏ', 'Real / complex roots (with multiplicity), degree, coefficient of xᵏ'],
   ['(x + 1)^5  roots(x^2 - 2)', 'Chữ chưa định nghĩa được hiểu là ẩn của đa thức', 'An undefined letter is the polynomial variable'],
 ];
-const NB_EXAMPLE = ['F = [1 1; 1 0]', 'F^10', 'A = [2 1; 1 3]', 'inv(A)', 'P(x) = x^3 - 6x^2 + 11x - 6', 'roots(P)', 'P / (x - 1)', 'divmod(P, x^2 + 1)', 'deriv(P)', 'integ(P, 0, 3)', 'roots(x^4 + 1)'];
+const NB_EXAMPLE = ['F = [1 1; 1 0]', 'F^10', 'A = [2 1; 1 3]', 'inv(A)', 'P(x) = x^3 - 6x^2 + 11x - 6', 'roots(P)', 'P / (x - 1)', 'divmod(P, x^2 + 1)', 'deriv(P)', 'integ(P, 0, 3)', 'roots(x^4 + 1)', '1/(1 - x - x^2)', 'coef(1/(1 - x - x^2), 100)', '(1 - sqrt(1 - 4x)) / (2x)'];
 
 /* ================================================================ mode */
 const st = { mode: 'exact', M: '998244353' };
@@ -102,6 +105,7 @@ function valueHTML(F, v) {
     return `<table class="mat">${v.a.map((r) => `<tr>${r.map((x) => `<td>${esc(F.str(x))}</td>`).join('')}</tr>`).join('')}</table><small>${v.r}×${v.c}</small>`;
   }
   if (N.isPoly(v)) return `${esc(N.polyStr(F, v))}<small>deg ${v.deg}</small>`;
+  if (N.isSer(v)) return `${esc(N.serStr(F, v))}<small>${esc(t('nm.serTerms', { n: v.N }))}</small>`;
   if (v instanceof N.Disp) {
     if (v.kind === 'divmod' && v.html === null) {
       const parts = v.text.split(' ; ');

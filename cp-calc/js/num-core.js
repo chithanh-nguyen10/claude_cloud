@@ -205,6 +205,140 @@ function polyStr(F, P, plain) {
   return terms.map((x, k) => (k === 0 ? (x.neg ? (plain ? '-' : '−') : '') : x.neg ? (plain ? ' - ' : ' − ') : ' + ') + x.t).join('');
 }
 
+/* ================================================================ formal power series (truncated: N known coefficients) */
+const SER = { N: 20, MAX: 5000 };
+class Ser {
+  constructor(v, c, N) { this.v = v; this.N = N; this.c = c.slice(0, N); while (this.c.length < N) this.c.push(null); }
+}
+function serFix(F, S) { S.c = S.c.map((x) => (x === null ? F.zero : x)); return S; }
+function mkSer(F, v, c, N) { return serFix(F, new Ser(v, c, N)); }
+const isSer = (x) => x instanceof Ser;
+function toSer(F, x, N, v) {
+  if (isSer(x)) return x.N <= N ? x : mkSer(F, x.v, x.c, N);
+  if (isPoly(x)) return mkSer(F, x.v, x.c, N);
+  if (isMat(x) || x instanceof Disp) throw NE('num.badOp', { op: 'series', a: kindOf(x), b: 'series' });
+  return mkSer(F, v || 'x', [x], N);
+}
+function serVar(a, b) {
+  const va = isSer(a) || isPoly(a) ? a.v : null, vb = isSer(b) || isPoly(b) ? b.v : null;
+  const da = isPoly(a) ? a.deg > 0 : isSer(a), db = isPoly(b) ? b.deg > 0 : isSer(b);
+  if (va && vb && va !== vb && da && db) throw NE('num.varMismatch', { a: va, b: vb });
+  return (da ? va : null) || (db ? vb : null) || va || vb || 'x';
+}
+function serPair(F, a, b) {
+  const N = Math.min(isSer(a) ? a.N : Infinity, isSer(b) ? b.N : Infinity, SER.MAX);
+  const v = serVar(a, b);
+  return [toSer(F, a, N, v), toSer(F, b, N, v), N, v];
+}
+function serAdd(F, a, b, sub) {
+  const [A, B, N, v] = serPair(F, a, b);
+  return mkSer(F, v, A.c.map((x, i) => (sub ? F.sub(x, B.c[i]) : F.add(x, B.c[i]))), N);
+}
+function serMulC(F, a, b, N) {
+  const c = new Array(N).fill(F.zero);
+  for (let i = 0; i < N; i++) {
+    if (F.isZero(a[i])) continue;
+    for (let j = 0; i + j < N; j++) if (!F.isZero(b[j])) c[i + j] = F.add(c[i + j], F.mul(a[i], b[j]));
+  }
+  return c;
+}
+function serMul(F, a, b) { const [A, B, N, v] = serPair(F, a, b); return mkSer(F, v, serMulC(F, A.c, B.c, N), N); }
+function needField(F) { if (F.mode === 'mod' && !F.prime) throw NE('num.needPrime', { m: F.M.toString() }); }
+/* 1 / a, needs a[0] ≠ 0 */
+function serInvC(F, a, N) {
+  needField(F);
+  if (F.isZero(a[0])) throw NE('num.serInv', {});
+  const r = new Array(N).fill(F.zero), i0 = F.div(F.one, a[0]);
+  r[0] = i0;
+  for (let n = 1; n < N; n++) {
+    let s = F.zero;
+    for (let k = 1; k <= n; k++) if (!F.isZero(a[k])) s = F.add(s, F.mul(a[k], r[n - k]));
+    r[n] = F.neg(F.mul(s, i0));
+  }
+  return r;
+}
+const valuation = (F, c) => { const k = c.findIndex((x) => !F.isZero(x)); return k < 0 ? c.length : k; };
+/* a / b: if b starts with x^k, a must too; then both are shifted and k coefficients of precision are lost */
+function serDiv(F, a, b) {
+  const [A, B, N, v] = serPair(F, a, b);
+  const kb = valuation(F, B.c);
+  if (kb >= N) throw NE('err.divZero', {});
+  if (valuation(F, A.c) < kb) throw NE('num.serLaurent', { k: kb });
+  const M = N - kb;
+  return mkSer(F, v, serMulC(F, A.c.slice(kb), serInvC(F, B.c.slice(kb), M), M), M);
+}
+function serPow(F, a, e) {
+  let base = a;
+  if (e < 0n) { base = mkSer(F, a.v, serInvC(F, a.c, a.N), a.N); e = -e; }
+  let r = mkSer(F, a.v, [F.one], a.N), k = e;
+  if (k > 0n && valuation(F, base.c) > 0 && BigInt(valuation(F, base.c)) * k >= BigInt(a.N)) return mkSer(F, a.v, [], a.N);
+  while (k > 0n) { if (k & 1n) r = serMul(F, r, base); k >>= 1n; if (k) base = serMul(F, base, base); }
+  return r;
+}
+function serDeriv(F, S) { return mkSer(F, S.v, S.c.slice(1).map((x, i) => F.mul(x, F.from(BigInt(i + 1)))), Math.max(1, S.N - 1)); }
+function serInteg(F, S) {
+  needField(F);
+  const c = [F.zero];
+  S.c.forEach((x, i) => {
+    if (F.mode === 'mod' && BigInt(i + 1) % F.M === 0n && !F.isZero(x)) throw NE('num.integMod', { k: i + 1 });
+    c.push(F.div(x, F.from(BigInt(i + 1))));
+  });
+  return mkSer(F, S.v, c, S.N + 1);
+}
+/* exp(a), a[0] = 0:  e[n] = (1/n) Σ k·a[k]·e[n−k] */
+function serExp(F, S) {
+  needField(F);
+  if (!F.isZero(S.c[0])) throw NE('num.serExp', {});
+  const N = S.N, e = new Array(N).fill(F.zero);
+  e[0] = F.one;
+  for (let n = 1; n < N; n++) {
+    let s = F.zero;
+    for (let k = 1; k <= n; k++) if (!F.isZero(S.c[k])) s = F.add(s, F.mul(F.mul(F.from(BigInt(k)), S.c[k]), e[n - k]));
+    e[n] = F.div(s, F.from(BigInt(n)));
+  }
+  return mkSer(F, S.v, e, N);
+}
+/* ln(a), a[0] = 1:  ln a = ∫ a' / a */
+function serLog(F, S) {
+  if (!F.eq(S.c[0], F.one)) throw NE('num.serLog', {});
+  const N = S.N, d = serMulC(F, serDeriv(F, S).c.concat([F.zero]), serInvC(F, S.c, N), N - 1);
+  return serInteg(F, mkSer(F, S.v, d, N - 1));
+}
+function serSqrt(F, S) {
+  const k = valuation(F, S.c);
+  if (k >= S.N) return S;
+  if (k % 2) throw NE('num.serSqrt', {});
+  const c0 = S.c[k];
+  let r0;
+  if (F.mode === 'real') { if (c0 < 0) throw NE('num.serSqrt', {}); r0 = Math.sqrt(c0); }
+  else if (F.mode === 'exact') {
+    const sq = (n) => { if (n < 0n) return null; let r = BigInt(Math.floor(Math.sqrt(Number(n)))); while (r * r > n) r--; while ((r + 1n) * (r + 1n) <= n) r++; return r * r === n ? r : null; };
+    const a = sq(c0.n), b = sq(c0.d); if (a === null || b === null) throw NE('num.serSqrt', {}); r0 = new Q(a, b);
+  } else { if (!F.eq(c0, F.one)) throw NE('num.serSqrt', {}); r0 = F.one; }
+  const M = S.N - k / 2;   // sqrt(x^k · T) = x^(k/2) · sqrt(T)
+  const T = mkSer(F, S.v, S.c.slice(k).map((x) => F.div(x, c0)), S.N - k);
+  const L = serLog(F, T), half = F.div(F.one, F.from(2n));
+  const R = serExp(F, mkSer(F, S.v, L.c.slice(0, T.N).map((x) => F.mul(x, half)), T.N));
+  return mkSer(F, S.v, new Array(k / 2).fill(F.zero).concat(R.c.map((x) => F.mul(x, r0))), Math.min(M, k / 2 + R.N));
+}
+function serStr(F, S, plain) {
+  const terms = [];
+  for (let i = 0; i < S.N; i++) {
+    const a = S.c[i];
+    if (F.isZero(a)) continue;
+    const neg = F.mode !== 'mod' && F.sign(a) < 0;
+    let s = F.str(neg ? F.neg(a) : a);
+    const mono = i === 0 ? '' : S.v + (i > 1 ? (plain ? '^' + i : String(i).split('').map((d) => SUP[d]).join('')) : '');
+    if (i > 0 && s === '1') s = '';
+    else if (i > 0 && s.includes('/')) s = '(' + s + ')' + (plain ? '*' : '·');
+    else if (i > 0 && plain) s += '*';
+    terms.push({ neg, t: s + mono });
+  }
+  const O = 'O(' + S.v + (S.N > 1 ? (plain ? '^' + S.N : String(S.N).split('').map((d) => SUP[d]).join('')) : '') + ')';
+  const body = terms.map((x, k) => (k === 0 ? (x.neg ? (plain ? '-' : '−') : '') : x.neg ? (plain ? ' - ' : ' − ') : ' + ') + x.t).join('');
+  return (body ? body + ' + ' : '') + O;
+}
+
 /* ================================================================ values & display */
 const isMat = (x) => x instanceof Mat, isPoly = (x) => x instanceof Poly;
 class Disp { constructor(html, text, kind) { this.html = html; this.text = text; this.kind = kind || 'disp'; } }
@@ -212,6 +346,7 @@ class Disp { constructor(html, text, kind) { this.html = html; this.text = text;
 function toText(F, v) {
   if (isMat(v)) return v.a.map((r) => r.map((x) => F.str(x)).join(' ')).join('\n');
   if (isPoly(v)) return polyStr(F, v, true);
+  if (isSer(v)) return serStr(F, v, true);
   if (v instanceof Disp) return v.text;
   return F.str(v);
 }
@@ -220,6 +355,7 @@ function toText(F, v) {
 function ops(F) {
   const bad = (op, a, b) => NE('num.badOp', { op, a: kindOf(a), b: kindOf(b) });
   const add = (a, b, sub) => {
+    if (isSer(a) || isSer(b)) return serAdd(F, a, b, sub);
     if (isMat(a) && isMat(b)) return matZip(F, a, b, sub ? F.sub : F.add, sub ? '−' : '+');
     if (isMat(a) || isMat(b)) throw bad(sub ? '−' : '+', a, b);
     if (isPoly(a) || isPoly(b)) {
@@ -230,6 +366,7 @@ function ops(F) {
   };
   const mul = (a, b) => {
     if (isMat(a) && isMat(b)) return matMul(F, a, b);
+    if (isSer(a) || isSer(b)) return serMul(F, a, b);
     if (isMat(a) && !isPoly(b)) return matMap(a, (x) => F.mul(x, b));
     if (isMat(b) && !isPoly(a)) return matMap(b, (x) => F.mul(a, x));
     if (isMat(a) || isMat(b)) throw bad('×', a, b);
@@ -242,11 +379,14 @@ function ops(F) {
   };
   const div = (a, b) => {
     if (isMat(b)) throw bad('/', a, b);
+    if (isSer(a) || isSer(b)) { if (isMat(a)) throw bad('/', a, b); return serDiv(F, a, b); }
     if (isMat(a)) return matMap(a, (x) => F.div(x, b));
     if (isPoly(b)) {
       const P = isPoly(a) ? a : pconst(F, b.v, a);
       const { q, r } = pdivmod(F, P, b);
       if (pIsZero(F, r)) return q;
+      // not exact: a power series, e.g. 1/(1 - x) = 1 + x + x² + …  (needs P to start at least as late as b)
+      if (valuation(F, P.c) >= valuation(F, b.c)) return serDiv(F, toSer(F, P, SER.N), toSer(F, b, SER.N));
       return divDisp(F, q, r);
     }
     if (isPoly(a)) return new Poly(a.v, a.c.map((x) => F.div(x, b)), F);
@@ -264,8 +404,9 @@ function ops(F) {
   };
   const pow = (a, e) => {
     if (isMat(a)) return matPow(F, a, e);
+    if (isSer(a)) return serPow(F, a, e);
     if (isPoly(a)) {
-      if (e < 0n) throw NE('num.negPow', {});
+      if (e < 0n) return serPow(F, toSer(F, a, SER.N), e); // (1 - x)^-2 = 1 + 2x + 3x² + …
       if (BigInt(a.deg) * e > 20000n) throw NE('num.tooBigPoly', {});
       let r = pconst(F, a.v, F.one), b = a, k = e;
       while (k > 0n) { if (k & 1n) r = pmul(F, r, b); k >>= 1n; if (k) b = pmul(F, b, b); }
@@ -275,7 +416,7 @@ function ops(F) {
   };
   return { add, mul, div, mod, pow };
 }
-function kindOf(x) { return isMat(x) ? 'matrix ' + x.r + '×' + x.c : isPoly(x) ? 'polynomial(' + x.v + ')' : x instanceof Disp ? 'result' : 'number'; }
+function kindOf(x) { return isMat(x) ? 'matrix ' + x.r + '×' + x.c : isPoly(x) ? 'polynomial(' + x.v + ')' : isSer(x) ? 'series(' + x.v + ')' : x instanceof Disp ? 'result' : 'number'; }
 function divDisp(F, q, r) {
   const t = 'q = ' + polyStr(F, q, true) + ' ; r = ' + polyStr(F, r, true);
   return new Disp(null, t, 'divmod');
@@ -430,6 +571,6 @@ function runLine(line, env, F, builtins) {
 
 global.NumCore = {
   Q, decimalToQ, makeField, fpow, Mat, matIdentity, matMul, matPow, matMap, Poly, pconst, padd, pmul, pdivmod, peval, pderiv, pinteg,
-  pcompose, pIsZero, polyStr, Disp, isMat, isPoly, toText, evaluate, runLine, intExpr, kindOf, bgcd,
+  pcompose, pIsZero, polyStr, Disp, SER, Ser, isSer, toSer, mkSer, serStr, serDeriv, serInteg, serExp, serLog, serSqrt, serMul, valuation, isMat, isPoly, toText, evaluate, runLine, intExpr, kindOf, bgcd,
 };
 })(typeof window !== 'undefined' ? window : globalThis);
