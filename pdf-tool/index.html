@@ -539,14 +539,25 @@ async function openPdfJs(bytes) {
   }
 }
 
-/* Hàng đợi vẽ ảnh trang: tối đa 2 trang vẽ cùng lúc để máy không bị đơ. */
+/* Hàng đợi vẽ ảnh trang: vài trang cùng lúc; trang nằm gần màn hình nhất được vẽ trước. */
 const queue = []; let running = 0;
-function enqueue(job) {
-  return new Promise((res, rej) => { queue.push({ job, res, rej }); pump(); });
+const MAX_RUN = Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) >> 1));
+function enqueue(job, el) {
+  return new Promise((res, rej) => { queue.push({ job, res, rej, el }); pump(); });
+}
+// how far an element is from the visible area (0 = on screen)
+function viewDist(el) {
+  const r = el.getBoundingClientRect();
+  return r.bottom < 0 ? -r.bottom : r.top > innerHeight ? r.top - innerHeight : 0;
 }
 function pump() {
-  while (running < 2 && queue.length) {
-    const { job, res, rej } = queue.shift(); running++;
+  while (running < MAX_RUN && queue.length) {
+    let bi = 0, bd = Infinity;
+    for (let i = 0; i < queue.length; i++) {
+      const d = queue[i].el ? viewDist(queue[i].el) : 0;
+      if (d < bd) { bd = d; bi = i; if (!d) break; }
+    }
+    const { job, res, rej } = queue.splice(bi, 1)[0]; running++;
     job().then(res, rej).finally(() => { running--; pump(); });
   }
 }
@@ -555,13 +566,15 @@ async function renderPage(pdf, num, canvas, cssWidth) {
   const vp1 = page.getViewport({ scale: 1 });
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const vp = page.getViewport({ scale: (cssWidth * dpr) / vp1.width });
+  // draw off-DOM so a half-drawn page never shows, then swap it in (no extra pixel copy)
   const tmp = document.createElement('canvas');
   tmp.width = Math.max(1, Math.floor(vp.width)); tmp.height = Math.max(1, Math.floor(vp.height));
-  await page.render({ canvasContext: tmp.getContext('2d'), viewport: vp }).promise;
-  canvas.width = tmp.width; canvas.height = tmp.height;
-  canvas.getContext('2d').drawImage(tmp, 0, 0);
+  tmp.className = canvas.className;
+  await page.render({ canvasContext: tmp.getContext('2d', { alpha: false }), viewport: vp, intent: 'display' }).promise;
+  if (canvas.isConnected) canvas.replaceWith(tmp);
+  else { canvas.width = tmp.width; canvas.height = tmp.height; canvas.getContext('2d').drawImage(tmp, 0, 0); }
   page.cleanup();
-  return vp1.width / vp1.height;
+  return { ratio: vp1.width / vp1.height, canvas: tmp };
 }
 
 /* File mẫu (để thử nhanh) */
@@ -628,10 +641,15 @@ function buildGrid() {
       const num = +card.dataset.page;
       enqueue(async () => {
         if (token !== S.token) return;
-        const ratio = await renderPage(S.pdf, num, card.querySelector('canvas'), 240);
-        card.querySelector('.sheet').style.aspectRatio = String(ratio);
+        // scrolled far away while waiting: put it back, it is drawn when it comes into view again
+        if (viewDist(card) > 700) { S.observer.observe(card); return; }
+        const sheet = card.querySelector('.sheet');
+        const w = Math.max(60, Math.ceil(sheet.clientWidth || 150));
+        const r = await renderPage(S.pdf, num, card.querySelector('canvas'), w);
+        card.dataset.rw = w;
+        sheet.style.aspectRatio = String(r.ratio);
         card.querySelector('.loading')?.remove();
-      }).catch(() => { const l = card.querySelector('.loading'); if (l) l.textContent = 'Lỗi hiển thị'; });
+      }, card).catch(() => { const l = card.querySelector('.loading'); if (l) l.textContent = 'Lỗi hiển thị'; });
     }
   }, { rootMargin: '600px' });
 
@@ -726,7 +744,19 @@ $('#splitInvert').onclick = () => {
   const set = new Set(S.selected);
   S.selected = Array.from({ length: S.n }, (_, i) => i + 1).filter(p => !set.has(p)); updateSplitUI();
 };
-$('#splitZoom').oninput = (e) => $('#splitGrid').style.setProperty('--thumb-w', e.target.value + 'px');
+$('#splitZoom').oninput = (e) => {
+  $('#splitGrid').style.setProperty('--thumb-w', e.target.value + 'px');
+  sharpenThumbs();
+};
+// thumbnails drawn smaller than they are now shown get drawn again (lazily, only those in view)
+const debounce = (f, ms) => { let t; return () => { clearTimeout(t); t = setTimeout(f, ms); }; };
+const sharpenThumbs = debounce(() => {
+  if (!S.cards || !S.observer) return;
+  for (const card of S.cards) {
+    const rw = +card.dataset.rw || 0, w = card.querySelector('.sheet').clientWidth;
+    if (rw && w > rw * 1.15) { card.dataset.rw = 0; S.observer.observe(card); }
+  }
+}, 250);
 function applyRange() {
   const inp = $('#splitRange');
   try {
@@ -789,16 +819,22 @@ async function addMergeFiles(fileList) {
   const skipped = fileList.length - files.length;
   if (!files.length) { toast('Không có file .pdf nào trong lựa chọn', 'error'); return; }
   busy('Đang đọc file…');
-  let ok = 0;
-  for (const f of files) {
-    $('#busyText').textContent = `Đang đọc ${f.name}…`;
-    try {
-      const bytes = f.bytes || await readFile(f);
-      const pdf = await openPdfJs(bytes);
-      G.files.push({ id: ++G.uid, name: f.name, size: bytes.length, bytes, pdf, n: pdf.numPages, range: '' });
-      ok++;
-    } catch (e) { toast(`${f.name}: ${e.message}`, 'error'); }
-  }
+  // open several files at once (a few at a time), keep the order they were picked in
+  let ok = 0, done = 0, next = 0;
+  const opened = new Array(files.length);
+  const worker = async () => {
+    while (next < files.length) {
+      const i = next++, f = files[i];
+      try {
+        const bytes = f.bytes instanceof Uint8Array ? f.bytes : await readFile(f);
+        const pdf = await openPdfJs(bytes);
+        opened[i] = { name: f.name, size: bytes.length, bytes, pdf, n: pdf.numPages, range: '' };
+      } catch (e) { toast(`${f.name}: ${e.message}`, 'error'); }
+      $('#busyText').textContent = `Đang đọc file… ${++done}/${files.length}`;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, files.length) }, worker));
+  for (const o of opened) if (o) { G.files.push({ id: ++G.uid, ...o }); ok++; }
   busy(false);
   if (skipped) toast(`Bỏ qua ${skipped} file không phải PDF`);
   if (G.sortDir) sortMerge(G.sortDir, false);
