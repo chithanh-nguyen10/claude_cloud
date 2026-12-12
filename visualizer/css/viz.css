@@ -1,0 +1,93 @@
+/* CP Visualizer: dùng chung app.css của CP Calc (màu, theme sáng/tối, thẻ, nút), file này chỉ thêm phần riêng. */
+
+.home-link { color: inherit; text-decoration: none; }
+.row.nowrap { flex-wrap: nowrap; }
+
+/* ---------- Điều khiển ---------- */
+.ctrl-grid { display: grid; grid-template-columns: 120px repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; align-items: end; }
+.k-input { width: 56px; flex: none; }
+@media (max-width: 600px) { .ctrl-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Bố cục: hình bên trái, pseudo code bên phải ---------- */
+.viz-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+.side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (max-width: 1100px) { .viz-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Thanh phát lại ---------- */
+.player { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.player .btn.sm { min-width: 34px; justify-content: center; font-size: 13px; }
+.step-no { color: var(--muted); font-size: 12.5px; margin-left: 4px; }
+.speed { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.speed input[type="range"] { width: 100px; accent-color: var(--accent); }
+.speed input[type="checkbox"] { accent-color: var(--accent); }
+
+/* Lời giải thích của bước hiện tại */
+.step-msg {
+  min-height: 44px; padding: 10px 14px; border-radius: 8px; background: var(--accent-soft); color: var(--fg);
+  border-left: 4px solid var(--accent); font-size: 14px;
+}
+.step-msg code { font-family: var(--mono); font-weight: 700; color: var(--accent); }
+.step-msg.warn { background: var(--warn-soft); border-left-color: var(--warn); }
+
+/* ---------- Sân khấu: front | biến | back ---------- */
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 1fr) minmax(0, 1fr); gap: 16px; align-items: end; }
+@media (max-width: 560px) { .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .middle { grid-column: 1 / -1; grid-row: 1; } }
+
+.stack-box { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.stack-title { font-weight: 800; font-family: var(--mono); font-size: 15px; text-align: center; }
+.stack-title small { display: block; font-family: var(--font); font-weight: 600; font-size: 11.5px; color: var(--muted); }
+
+/* stack vẽ từ dưới lên: phần tử cuối mảng = đỉnh */
+.stack {
+  width: 100%; max-width: 170px; min-height: 280px; display: flex; flex-direction: column-reverse; justify-content: flex-start; gap: 5px;
+  padding: 6px; border: 2px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; background: var(--code-bg);
+}
+.stack .empty { margin: auto; color: var(--muted); font-size: 12.5px; }
+
+.cell {
+  position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  padding: 7px 10px; border-radius: 7px; background: var(--surface-2); border: 2px solid transparent; font-family: var(--mono);
+}
+.cell .v { font-size: 17px; font-weight: 800; }
+.cell .agg { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.cell .agg b { color: var(--fg); }
+.cell.top::after {
+  content: "top"; position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%);
+  font-size: 10.5px; font-weight: 700; color: var(--muted); font-family: var(--font);
+}
+#tsBack .cell.top::after { right: auto; left: calc(100% + 6px); }
+.cell.read { border-color: var(--accent); background: var(--accent-soft); }
+.cell.new { border-color: var(--ok); background: var(--ok-soft); animation: cell-in .35s ease-out; }
+.cell.out { border-color: var(--bad); background: var(--bad-soft); text-decoration: line-through; }
+@keyframes cell-in { from { opacity: 0; transform: translateY(-14px) scale(.92); } to { opacity: 1; transform: none; } }
+
+/* Biến x / agg / kết quả */
+.middle { display: flex; flex-direction: column; gap: 8px; align-self: stretch; justify-content: center; min-width: 0; }
+.regs { display: flex; flex-direction: column; gap: 6px; }
+.reg { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.reg b { font-size: 16px; }
+.reg.set { border-color: var(--accent); }
+.reg.result.set { border-color: var(--ok); background: var(--ok-soft); }
+.reg.result.set b { color: var(--ok); }
+
+/* Thứ tự trong hàng đợi: cũ nhất bên trái */
+.qrow { display: flex; flex-wrap: wrap; gap: 4px; min-height: 30px; }
+.qrow span { font-family: var(--mono); font-weight: 700; padding: 2px 8px; border-radius: 6px; font-size: 13px; }
+.qrow .f { background: var(--accent-soft); color: var(--accent); }
+.qrow .b { background: var(--surface-2); }
+.qrow .h { background: var(--warn-soft); color: var(--warn); outline: 1px dashed var(--warn); }
+.qrow .none { color: var(--muted); font-weight: 400; font-family: var(--font); background: none; padding: 2px 0; }
+
+/* ---------- Pseudo code ---------- */
+.pseudo { font-family: var(--mono); font-size: 13.5px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 0; overflow-x: auto; }
+.pseudo .ln { padding: 2px 12px 2px calc(12px + 1.2em + var(--indent, 0) * 2.2em); text-indent: -1.2em; white-space: pre-wrap; border-left: 3px solid transparent; transition: background .15s; }
+.pseudo .ln.fn { color: var(--accent); font-weight: 700; margin-top: 6px; }
+.pseudo .ln.fn:first-child { margin-top: 0; }
+.pseudo .ln.note { color: var(--muted); font-style: italic; }
+.pseudo .ln.run { background: var(--accent-soft); border-left-color: var(--accent); font-weight: 700; color: var(--fg); }
+
+/* ---------- Thống kê + nhật ký ---------- */
+.log { display: flex; flex-wrap: wrap; gap: 4px; max-height: 160px; overflow-y: auto; font-size: 12.5px; }
+.log span { padding: 2px 7px; border-radius: 6px; background: var(--surface-2); }
+.log .q { background: var(--ok-soft); color: var(--ok); font-weight: 700; }
+.log .none { background: none; color: var(--muted); font-family: var(--font); }
