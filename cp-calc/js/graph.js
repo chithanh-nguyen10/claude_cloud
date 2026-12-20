@@ -125,6 +125,7 @@ function newTab(name, text, opts) {
   tabSeq++;
   const tb = {
     id: tabSeq, name: name || t('ge.newTab', { k: tabSeq }), text: text || '', labels: '', nCount: '', base: '1',
+    inMode: 'edges', parText: '', parFmt: 'auto', parBase: '1',
     modes: Object.assign({ directed: false, weighted: true, multi: true, lock: false, physics: false, bip: false }, opts || {}),
     pos: new Map(), nodeColor: new Map(), nodeBold: new Set(), edgeColor: new Map(), edgeBold: new Set(),
     strokes: [], algo: null, sp: { multi: false, pick: 'src', sources: [], target: null }, ap: { sel: null }, topoMode: 'lex', topoSeed: 0,
@@ -220,6 +221,10 @@ function serialize(tb, nodes, edges) {
   return out.join('\n');
 }
 function editStructure(tb, fn) {
+  if (tb.inMode === 'parent') {
+    tb.inMode = 'edges';
+    if (tb === active) { renderInputMode(); UI.toast(t('ge.par.leftMode')); }
+  }
   const nodes = tb.parsed.nodes.slice();
   const edges = tb.parsed.edges.map((e) => Object.assign({}, e));
   fn(nodes, edges);
@@ -1182,6 +1187,7 @@ $('#geTabs').addEventListener('dblclick', (e) => {
 function cloneTab(src) {
   const tb = newTab(src.name + ' (2)', src.text, Object.assign({}, src.modes));
   tb.labels = src.labels; tb.nCount = src.nCount; tb.base = src.base;
+  tb.inMode = src.inMode; tb.parText = src.parText; tb.parFmt = src.parFmt; tb.parBase = src.parBase;
   src.pos.forEach((p, n) => tb.pos.set(n, Object.assign({}, p)));
   tb.nodeColor = new Map(src.nodeColor); tb.nodeBold = new Set(src.nodeBold); tb.edgeColor = new Map(src.edgeColor); tb.edgeBold = new Set(src.edgeBold);
   tb.strokes = src.strokes.map((s) => Object.assign({}, s, { pts: s.pts.slice() }));
@@ -1193,6 +1199,7 @@ function activate(tb) {
   active = tb; pending = null; renderUndoBtns();
   if (tb.viewState) Object.assign(view, tb.viewState);
   $('#geText').value = tb.text; $('#geLabels').value = tb.labels; $('#geN').value = tb.nCount; $('#geBase').value = tb.base;
+  renderInputMode();
   renderTabs(); renderSide(); wake();
 }
 
@@ -1486,6 +1493,255 @@ $('#geShift').addEventListener('click', (e) => {
   $('#geText').value = active.text; $('#geN').value = active.nCount; $('#geBase').value = active.base;
   rebuild(active); renderSide(); wake();
   UI.toast(t('ge.shiftDone', { k: k > 0 ? '+' + k : k }));
+});
+
+
+/* ============================================================ input mode: parent array → tree
+   Hai cách viết dãy parent hay gặp:
+     short: n−1 số p[2..n] (gốc là đỉnh đầu tiên), ví dụ đề Codeforces "p2 p3 ... pn"
+     full:  n số p[1..n], gốc có p = 0, −1 hoặc chính nó (rừng thì có nhiều gốc)
+   Dòng đầu có thể là n (một số); khi đó số lượng phần tử còn lại cho biết cách viết. */
+const PAR_INT = /^[+-]?\d+$/;
+
+function parseParent(text, fmt, base) {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !l.startsWith('//'));
+  let toks = lines.join(' ').split(/[\s,]+/).filter(Boolean);
+  if (!toks.length) return { error: t('ge.par.eEmpty') };
+  const bad = toks.find((x) => !PAR_INT.test(x));
+  if (bad !== undefined) return { error: t('ge.par.eNotInt', { s: bad }) };
+  let nums = toks.map(Number);
+
+  // dòng đầu chỉ có một số n, phần còn lại có n−1 hoặc n số → đó là dòng ghi n
+  const first = lines[0].split(/[\s,]+/).filter(Boolean);
+  if (lines.length >= 2 && first.length === 1) {
+    const n = nums[0], rest = nums.length - 1;
+    if (n >= 1 && (rest === n - 1 || rest === n)) {
+      nums = nums.slice(1);
+      if (fmt === 'auto') fmt = rest === n - 1 ? 'short' : 'full';
+    }
+  }
+
+  const tryFmt = (f) => buildParent(nums, f, base);
+  if (fmt !== 'auto') return tryFmt(fmt);
+  // tự đoán: có số âm (hoặc số 0 khi đánh số từ 1) thì chắc chắn là dạng đủ n số
+  const hasRootMark = nums.some((v) => v < 0 || (base === 1 && v === 0));
+  if (hasRootMark) return tryFmt('full');
+  const s = tryFmt('short');
+  if (!s.error) return s;
+  const f = tryFmt('full');
+  return f.error ? s : f;
+}
+
+function buildParent(nums, fmt, base) {
+  const n = fmt === 'short' ? nums.length + 1 : nums.length;
+  if (n > N_MAX) return { error: t('ge.par.eBig', { max: N_MAX }) };
+  const last = base + n - 1;
+  const parent = new Array(n).fill(-1);       // parent[i] = chỉ số (0..n−1) của cha đỉnh base+i, −1 là gốc
+
+  for (let i = 0; i < n; i++) {
+    const node = base + i;
+    let p;
+    if (fmt === 'short') { if (i === 0) continue; p = nums[i - 1]; }
+    else {
+      p = nums[i];
+      if (p === node || p < 0 || (base === 1 && p === 0)) continue;   // gốc
+    }
+    if (p < base || p > last) return { error: t('ge.par.eRange', { v: node, p, lo: base, hi: last }) };
+    if (p === node) return { error: t('ge.par.eSelf', { v: node }) };
+    parent[i] = p - base;
+  }
+
+  // kiểm tra vòng lặp: đi ngược lên cha, gặp lại đỉnh đang đi là có vòng
+  const state = new Uint8Array(n);            // 0 chưa xét, 1 đang đi, 2 xong
+  for (let s = 0; s < n; s++) {
+    if (state[s]) continue;
+    const path = [];
+    let v = s;
+    while (v !== -1 && state[v] === 0) { state[v] = 1; path.push(v); v = parent[v]; }
+    if (v !== -1 && state[v] === 1) return { error: t('ge.par.eCycle', { v: base + v }) };
+    path.forEach((x) => { state[x] = 2; });
+  }
+
+  const roots = [];
+  for (let i = 0; i < n; i++) if (parent[i] === -1) roots.push(i);
+  return { n, base, parent, roots, fmt };
+}
+
+// chiều sâu lớn nhất của cây (gốc có độ sâu 0)
+function treeDepth(tree) {
+  const depth = new Array(tree.n).fill(-1);
+  let maxD = 0;
+  for (let i = 0; i < tree.n; i++) {
+    const path = [];
+    let v = i;
+    while (v !== -1 && depth[v] === -1) { path.push(v); v = tree.parent[v]; }
+    let d = v === -1 ? -1 : depth[v];
+    for (let k = path.length - 1; k >= 0; k--) { d++; depth[path[k]] = d; }
+    maxD = Math.max(maxD, d);
+  }
+  return maxD;
+}
+
+// danh sách cạnh "cha con" từ dãy parent (đỉnh không có cạnh nào ghi một mình)
+function treeToEdgeText(tree) {
+  const lines = [];
+  const hasEdge = new Array(tree.n).fill(false);
+  for (let i = 0; i < tree.n; i++) {
+    const p = tree.parent[i];
+    if (p === -1) continue;
+    lines.push((tree.base + p) + ' ' + (tree.base + i));
+    hasEdge[i] = hasEdge[p] = true;
+  }
+  for (let i = 0; i < tree.n; i++) if (!hasEdge[i]) lines.push(String(tree.base + i));
+  return lines.join('\n');
+}
+
+/* Xếp hình cây: gốc ở trên, mỗi tầng một hàng; lá xếp lần lượt từ trái sang phải,
+   đỉnh cha nằm giữa con đầu và con cuối. Duyệt bằng stack (không đệ quy) để cây dạng
+   đường thẳng dài vẫn chạy được. */
+function layoutTree(tb, tree) {
+  const kids = Array.from({ length: tree.n }, () => []);
+  for (let i = 0; i < tree.n; i++) if (tree.parent[i] !== -1) kids[tree.parent[i]].push(i);
+
+  const gapX = Math.max(look.radius * 2.6, look.edgeLen * 0.6);
+  const gapY = Math.max(look.radius * 3, look.edgeLen * 0.85);
+  const x = new Array(tree.n), y = new Array(tree.n);
+  let nextLeaf = 0;
+
+  for (const root of tree.roots) {
+    const stack = [[root, 0, false]];
+    while (stack.length) {
+      const [v, depth, childrenDone] = stack.pop();
+      y[v] = depth * gapY;
+      if (kids[v].length === 0) { x[v] = nextLeaf++ * gapX; continue; }
+      if (childrenDone) { x[v] = (x[kids[v][0]] + x[kids[v][kids[v].length - 1]]) / 2; continue; }
+      stack.push([v, depth, true]);
+      for (let k = kids[v].length - 1; k >= 0; k--) stack.push([kids[v][k], depth + 1, false]);
+    }
+    nextLeaf += 0.5;                           // khoảng trống giữa các cây trong rừng
+  }
+
+  // đặt giữa màn hình đang xem
+  const c = worldCenter();
+  const midX = (Math.min(...x) + Math.max(...x)) / 2, midY = (Math.min(...y) + Math.max(...y)) / 2;
+  for (let i = 0; i < tree.n; i++) {
+    const p = tb.pos.get(String(tree.base + i));
+    if (!p) continue;
+    p.x = c.x + x[i] - midX; p.y = c.y + y[i] - midY; p.vx = 0; p.vy = 0;
+  }
+}
+
+// đọc dãy parent của tab, dựng lại đồ thị và (nếu được yêu cầu) xếp lại hình cây
+function applyParent(tb, relayout) {
+  const tree = parseParent(tb.parText, tb.parFmt, tb.parBase === '0' ? 0 : 1);
+  tb.parInfo = tree;
+  if (tree.error) { if (tb === active) renderParentInfo(); return; }
+  tb.text = treeToEdgeText(tree);
+  tb.nCount = '';
+  rebuild(tb);
+  if (relayout) {
+    layoutTree(tb, tree);
+    tb.modes.lock = true;                     // tắt lực đẩy để cây giữ nguyên hình (bỏ "Khoá" nếu muốn thả tự do)
+  }
+  if (tb === active) {
+    $('#geText').value = tb.text; $('#geN').value = '';
+    renderSide(); renderParentInfo();
+    if (relayout) { if (W && !$('#tab-graph').hidden) fit(); else tb.autoFit = true; }
+    wake();
+  }
+}
+
+function renderParentInfo() {
+  const box = $('#geParInfo'), r = active && active.parInfo;
+  if (!r) { box.hidden = true; return; }
+  box.hidden = false;
+  box.classList.toggle('err', !!r.error);
+  if (r.error) { box.textContent = r.error; return; }
+  const roots = r.roots.map((i) => r.base + i);
+  const rootText = roots.length <= 6 ? roots.join(', ') : roots.slice(0, 6).join(', ') + ', …';
+  box.innerHTML = esc(t(r.fmt === 'short' ? 'ge.par.isShort' : 'ge.par.isFull')) + ' · ' +
+    t(roots.length > 1 ? 'ge.par.forest' : 'ge.par.tree', {
+      n: `<b>${r.n}</b>`, root: `<b>${esc(rootText)}</b>`, k: `<b>${roots.length}</b>`, d: `<b>${treeDepth(r)}</b>`,
+    });
+}
+
+/* Danh sách cạnh hiện tại → dãy parent p[2..n] (nếu nó là một cây trên các đỉnh base..base+n−1) */
+function edgesToParent(tb) {
+  const g = tb.graph, nodes = g.nodes;
+  if (!nodes.length || nodes.some((v) => !/^\d+$/.test(v))) return null;
+  const base = Math.min(...nodes.map(Number));
+  const n = nodes.length;
+  if ((base !== 0 && base !== 1) || Math.max(...nodes.map(Number)) !== base + n - 1 || g.edges.length !== n - 1) return null;
+  const adj = Array.from({ length: n }, () => []);
+  for (const e of g.edges) { const a = +e.u - base, b = +e.v - base; if (a === b) return null; adj[a].push(b); adj[b].push(a); }
+  const par = new Array(n).fill(-2);
+  par[0] = -1;
+  const queue = [0];
+  for (let h = 0; h < queue.length; h++) for (const w of adj[queue[h]]) if (par[w] === -2) { par[w] = queue[h]; queue.push(w); }
+  if (queue.length !== n) return null;        // không liên thông: không phải cây
+  return { base, text: par.slice(1).map((p) => p + base).join(' ') };
+}
+
+function renderInputMode() {
+  const tb = active, parentMode = tb.inMode === 'parent';
+  $$('#geInMode [data-imode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.imode === tb.inMode)));
+  $('#geParentIn').hidden = !parentMode;
+  $('#geEdgeIn').hidden = parentMode;
+  if (parentMode) {
+    $('#gePar').value = tb.parText; $('#geParFmt').value = tb.parFmt; $('#geParBase').value = tb.parBase;
+    renderParentInfo();
+  }
+}
+
+$('#geInMode').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-imode]'); const tb = active;
+  if (!b || !tb || b.dataset.imode === tb.inMode) return;
+  tb.inMode = b.dataset.imode;
+  if (tb.inMode === 'parent') {
+    // đồ thị đang là một cây → điền sẵn dãy parent của nó; không thì giữ dãy cũ (hoặc một ví dụ)
+    const fromEdges = tb.graph.edges.length ? edgesToParent(tb) : null;
+    if (fromEdges) { tb.parText = fromEdges.text; tb.parBase = String(fromEdges.base); tb.parFmt = 'auto'; }
+    else if (!tb.parText.trim()) { tb.parText = '1 1 2 2 3 3'; tb.parBase = '1'; tb.parFmt = 'auto'; }
+    renderInputMode();
+    applyParent(tb, true);
+  } else {
+    renderInputMode();
+  }
+});
+$('#gePar').addEventListener('input', UI.debounce(() => { active.parText = $('#gePar').value; applyParent(active, true); }, 250));
+$('#geParFmt').addEventListener('change', () => { active.parFmt = $('#geParFmt').value; applyParent(active, true); });
+$('#geParBase').addEventListener('change', () => { active.parBase = $('#geParBase').value; applyParent(active, true); });
+$('#geParLayout').addEventListener('click', () => applyParent(active, true));
+$('#geParToEdges').addEventListener('click', () => { active.inMode = 'edges'; renderInputMode(); });
+I18N.onChange(() => { if (active && active.inMode === 'parent') renderParentInfo(); });
+
+I18N.add({
+  vi: {
+    'ge.im.edges': 'Danh sách cạnh', 'ge.im.parent': 'Dãy parent (cây)',
+    'ge.par.ph': '1 1 2 2 3 3',
+    'ge.par.hint': 'Nhập <code>p[i]</code> là cha của đỉnh i. Viết <code>p₂ … pₙ</code> (n−1 số, gốc là đỉnh đầu), hoặc đủ <code>p₁ … pₙ</code> với gốc ghi <code>0</code>, <code>-1</code> hay chính nó (nhiều gốc = rừng). Dòng đầu có thể là n. Cây tự xếp gốc ở trên và bật "Khoá" để giữ nguyên hình.',
+    'ge.par.fmt': 'Cách viết', 'ge.par.fmtAuto': 'Tự nhận', 'ge.par.fmtShort': 'p₂ … pₙ (n−1 số)', 'ge.par.fmtFull': 'p₁ … pₙ (đủ n số)',
+    'ge.par.relayout': 'Xếp lại thành cây', 'ge.par.toEdges': 'Sửa dạng danh sách cạnh',
+    'ge.par.isShort': 'Dạng p₂ … pₙ', 'ge.par.isFull': 'Dạng p₁ … pₙ',
+    'ge.par.tree': 'Cây {n} đỉnh, gốc {root}, độ sâu {d}', 'ge.par.forest': 'Rừng {n} đỉnh, {k} cây, gốc {root}, độ sâu {d}',
+    'ge.par.eEmpty': 'Chưa nhập dãy parent', 'ge.par.eNotInt': '"{s}" không phải số nguyên',
+    'ge.par.eRange': 'Cha của đỉnh {v} là {p}, nằm ngoài {lo}..{hi}', 'ge.par.eSelf': 'Đỉnh {v} là cha của chính nó',
+    'ge.par.eCycle': 'Dãy parent có vòng (đi qua đỉnh {v}), không phải cây', 'ge.par.eBig': 'Tối đa {max} đỉnh',
+    'ge.par.leftMode': 'Đã chuyển sang danh sách cạnh vì bạn sửa cấu trúc trên canvas',
+  },
+  en: {
+    'ge.im.edges': 'Edge list', 'ge.im.parent': 'Parent array (tree)',
+    'ge.par.ph': '1 1 2 2 3 3',
+    'ge.par.hint': 'Enter <code>p[i]</code>, the parent of node i. Write <code>p₂ … pₙ</code> (n−1 numbers, the first node is the root), or all of <code>p₁ … pₙ</code> with the root written as <code>0</code>, <code>-1</code> or itself (several roots = a forest). The first line may be n. The tree is laid out with the root on top and "Lock" is turned on to keep its shape.',
+    'ge.par.fmt': 'Format', 'ge.par.fmtAuto': 'Detect', 'ge.par.fmtShort': 'p₂ … pₙ (n−1 numbers)', 'ge.par.fmtFull': 'p₁ … pₙ (all n)',
+    'ge.par.relayout': 'Lay out as a tree again', 'ge.par.toEdges': 'Edit as an edge list',
+    'ge.par.isShort': 'Format p₂ … pₙ', 'ge.par.isFull': 'Format p₁ … pₙ',
+    'ge.par.tree': 'Tree with {n} nodes, root {root}, depth {d}', 'ge.par.forest': 'Forest with {n} nodes, {k} trees, roots {root}, depth {d}',
+    'ge.par.eEmpty': 'No parent array yet', 'ge.par.eNotInt': '"{s}" is not an integer',
+    'ge.par.eRange': 'The parent of node {v} is {p}, outside {lo}..{hi}', 'ge.par.eSelf': 'Node {v} is its own parent',
+    'ge.par.eCycle': 'The parent array has a cycle (through node {v}), it is not a tree', 'ge.par.eBig': 'At most {max} nodes',
+    'ge.par.leftMode': 'Switched to the edge list because you changed the structure on the canvas',
+  },
 });
 
 /* ============================================================ export */

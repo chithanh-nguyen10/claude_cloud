@@ -614,6 +614,31 @@ x + 2y - z = 2</textarea>
     <aside class="ge-side ge-left">
       <section class="ge-box">
         <h4 data-i18n="ge.data"></h4>
+        <div class="seg seg-sm ge-imode" id="geInMode" role="tablist">
+          <button role="tab" data-imode="edges" aria-selected="true" data-i18n="ge.im.edges"></button>
+          <button role="tab" data-imode="parent" aria-selected="false" data-i18n="ge.im.parent"></button>
+        </div>
+        <!-- chế độ dãy parent: nhập p[i], tự dựng và xếp hình cây -->
+        <div class="ge-parent" id="geParentIn" hidden>
+          <textarea class="input code" id="gePar" rows="6" spellcheck="false" data-i18n-ph="ge.par.ph"></textarea>
+          <p class="hint" data-i18n-html="ge.par.hint"></p>
+          <div class="fields" style="grid-template-columns: 1fr 1fr">
+            <div class="field"><label for="geParFmt" data-i18n="ge.par.fmt"></label>
+              <select class="input" id="geParFmt">
+                <option value="auto" data-i18n="ge.par.fmtAuto"></option>
+                <option value="short" data-i18n="ge.par.fmtShort"></option>
+                <option value="full" data-i18n="ge.par.fmtFull"></option>
+              </select></div>
+            <div class="field"><label for="geParBase" data-i18n="ge.base"></label>
+              <select class="input" id="geParBase"><option value="1">1..n</option><option value="0">0..n−1</option></select></div>
+          </div>
+          <div class="ge-par-info" id="geParInfo"></div>
+          <div class="row">
+            <button class="btn sm" id="geParLayout" data-i18n="ge.par.relayout"></button>
+            <button class="btn sm" id="geParToEdges" data-i18n="ge.par.toEdges"></button>
+          </div>
+        </div>
+        <div id="geEdgeIn">
         <textarea class="input code" id="geText" rows="14" spellcheck="false"></textarea>
         <p class="hint" data-i18n-html="ge.dataHint"></p>
         <div class="fields" style="grid-template-columns: 1fr 1fr">
@@ -629,6 +654,7 @@ x + 2y - z = 2</textarea>
           </div>
           <div class="ge-shift"><input class="input mono" id="geShiftK" placeholder="k" inputmode="numeric" style="width:80px"><button class="btn sm" data-shift="k" data-i18n="ge.shiftApply"></button></div>
           <p class="hint" id="geShiftNote"></p>
+        </div>
         </div>
         <div class="field"><label for="geLabels" data-i18n="ge.labels"></label><input class="input mono" id="geLabels" data-i18n-ph="ge.labelsPh"></div>
         <p class="hint" data-i18n="ge.labelsHint"></p>
