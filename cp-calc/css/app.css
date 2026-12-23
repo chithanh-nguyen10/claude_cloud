@@ -382,3 +382,15 @@ table.mat td { padding: 2px 10px; text-align: right; font-family: var(--mono); f
 .ge-par-info { font-size: 12.5px; padding: 7px 10px; border-radius: 7px; background: var(--surface-2); color: var(--muted); }
 .ge-par-info b { color: var(--fg); font-family: var(--mono); }
 .ge-par-info.err { background: var(--bad-soft); color: var(--bad); }
+
+/* Random: sinh test ngẫu nhiên */
+.rd-fields { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.rd-checks { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.rd-checks:empty { display: none; }
+.rd-check { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
+.rd-check input { accent-color: var(--accent); width: 15px; height: 15px; }
+.rd-common { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding-top: 12px; border-top: 1px dashed var(--line); }
+.rd-common .field { width: 110px; }
+.rd-common .rd-seed { width: 200px; }
+.rd-out { min-height: 280px; white-space: pre; overflow: auto; }
+.rd-out.stale { opacity: .4; }

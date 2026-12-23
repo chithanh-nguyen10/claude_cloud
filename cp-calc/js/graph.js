@@ -1815,10 +1815,12 @@ function splitTestInput(text) {
 window.GraphEditor = {
   /* screen position of a node (used by automated tests) */
   nodeScreenPos(n) { const p = active && active.pos.get(n); return p ? { x: p.x * view.k + view.x, y: p.y * view.k + view.y } : null; },
-  openText(name, text) {
+  // opts (tuỳ chọn): { directed, base } khi nơi gọi đã biết chắc đồ thị có hướng và đánh số từ đâu
+  openText(name, text, opts) {
+    opts = opts || {};
     const { body, n, base } = splitTestInput(text);
-    const tb = newTab(name, body);
-    if (n) { tb.nCount = String(n); tb.base = base; rebuild(tb); }
+    const tb = newTab(name, body, opts.directed ? { directed: true } : undefined);
+    if (n) { tb.nCount = String(n); tb.base = opts.base || base; rebuild(tb); }
     tabs.push(tb);
     if (window.showTab) window.showTab('graph');
     activate(tb);

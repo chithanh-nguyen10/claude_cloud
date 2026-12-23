@@ -150,6 +150,21 @@ Các mục:
 
 Tab Calculator cũng có thêm các hàm lượng giác `sin cos tan cot asin acos atan atan2 sinh cosh tanh`, kèm nút chuyển **Rad / Độ** phía trên sổ tay.
 
+## Phần 7: Random
+Sinh test ngẫu nhiên, mỗi loại một mục. Ô nhập nhận biểu thức như `2e5`, `1e9+7`, `-10^18`.
+- **Dãy số:** n số trong [lo, hi]. Tuỳ chọn: phân biệt, tăng/giảm dần, chỉ chẵn hoặc chỉ lẻ, ngăn cách bằng dấu cách hay xuống dòng.
+- **Hoán vị:** ngẫu nhiên, không điểm cố định, một chu trình, tăng dần, giảm dần. Đánh số từ 1 hoặc 0.
+- **Chuỗi:** bảng chữ cái có sẵn hoặc tự nhập. Chuỗi thường, palindrome, hoặc mọi ký tự khác nhau.
+- **Cây:** ngẫu nhiên đều (Prüfer), cha ngẫu nhiên (nông), sâu, đường thẳng, hình sao, nhị phân đầy đủ, con sâu (caterpillar). In dạng danh sách cạnh hoặc dãy parent, có trọng số tuỳ chọn.
+- **DAG:** n đỉnh, m cạnh, không chu trình, không cạnh trùng, tuỳ chọn liên thông yếu.
+- **Đồ thị:** n đỉnh, m cạnh. Tuỳ chọn: có hướng, liên thông, khuyên, cạnh trùng, trọng số.
+- **Lưới:** lưới ký tự (đặt % ô đặc biệt, ô S và E) hoặc ma trận số.
+
+Dùng chung cho mọi mục:
+- Số test T: khi T > 1 thì dòng đầu in T.
+- Seed: cùng seed và cùng tuỳ chọn thì ra đúng kết quả cũ. Để trống thì mỗi lần sinh một seed mới, seed đã dùng hiện ở ô kết quả.
+- Chép, tải file .txt. Với cây, DAG, đồ thị thì có thêm nút mở thẳng trong Graph Editor.
+
 ## Cấu trúc thư mục
 
 ```
@@ -170,6 +185,7 @@ cp-calc/
   js/numerical.js     Phần 6 (giao diện)
   js/dp-logic.js      Phần 5 (kiểm tra DnC, lồi/lõm)
   js/dp-check.js      Phần 5 (giao diện)
+  js/random.js        Phần 7 (sinh test ngẫu nhiên)
   js/app.js           khởi động
   runner.py           Phần 3 (biên dịch, chạy, đo), chỉ dùng thư viện chuẩn
   start-runner.bat    chạy runner trên Windows
