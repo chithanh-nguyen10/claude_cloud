@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codeforces: hẹn giờ submit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>⏰</text></svg>">
+<style>
+  :root { --bg:#f6f6fa; --surface:#fff; --line:#d9d9e4; --fg:#1a1a26; --muted:#646479; --accent:#5b3fd9; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0d1117; --surface:#161b22; --line:#30363d; --fg:#e6edf3; --muted:#8b949e; --accent:#2f81f7; color-scheme: dark; } }
+  :root[data-theme="dark"] { --bg:#0d1117; --surface:#161b22; --line:#30363d; --fg:#e6edf3; --muted:#8b949e; --accent:#2f81f7; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 16px 60px; }
+  h1 { margin: 0 0 6px; font-size: 26px; }
+  h2 { margin: 28px 0 8px; font-size: 18px; }
+  .sub, .muted { color: var(--muted); }
+  .box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-top: 16px; }
+  a { color: var(--accent); }
+  .install { display: inline-block; margin: 8px 0; padding: 10px 18px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
+  li { margin: 4px 0; }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 13px; }
+</style>
+<script>try { var th = localStorage.getItem("cpcalc.theme"); if (th === "light" || th === "dark") document.documentElement.dataset.theme = th; } catch (e) {}</script>
+</head>
+<body>
+<main>
+  <p><a href="../">← CP Tools</a></p>
+  <h1>⏰ Codeforces: hẹn giờ submit</h1>
+  <p class="sub">Userscript chạy trong trình duyệt đã đăng nhập Codeforces: đến giờ thì tự bấm Submit giúp bạn, rồi báo kết quả chấm. Không cần và không lưu mật khẩu.</p>
+
+  <div class="box">
+    <h2 style="margin-top:0">Cài đặt</h2>
+    <ol>
+      <li>Cài tiện ích <a href="https://www.tampermonkey.net/" target="_blank" rel="noopener">Tampermonkey</a> (Chrome, Edge, Firefox).</li>
+      <li>Chrome/Edge bản mới: vào trang quản lý tiện ích, bật <b>Developer mode</b> (hoặc cho Tampermonkey quyền <b>Allow user scripts</b>), nếu không script sẽ không chạy.</li>
+      <li>Bấm nút dưới đây, Tampermonkey sẽ mở trang cài, bấm <b>Install</b>.<br>
+        <a class="install" href="cf-scheduled-submit.user.js">Cài userscript</a></li>
+    </ol>
+  </div>
+
+  <div class="box">
+    <h2 style="margin-top:0">Cách dùng</h2>
+    <ol>
+      <li>Mở trang <b>Submit</b> của contest (hoặc Problemset). Chọn bài, ngôn ngữ, dán code hoặc chọn file như bình thường, nhưng <b>đừng bấm Submit</b>.</li>
+      <li>Bấm nút <b>⏰</b> ở góc phải dưới. Bảng hiện bài, ngôn ngữ, số dòng code đang chọn.</li>
+      <li>Chọn giờ nộp (có nút +1m, +5m, +1h) rồi bấm <b>Hẹn giờ</b>. Có thể hẹn nhiều bài, mỗi bài một giờ.</li>
+      <li>Đến giờ, script điền lại đúng form và bấm Submit. Nếu tab đang ở trang khác, nó tự mở trang Submit trước. Nếu trang Submit chưa mở được (contest chưa bắt đầu), nó thử lại mỗi 2 giây, tối đa 30 lần.</li>
+      <li>Nộp xong, script đọc kết quả qua API của Codeforces và hiện trong bảng (Accepted, WA trên test mấy, ...), kèm thông báo của trình duyệt nếu bạn cho phép.</li>
+    </ol>
+  </div>
+
+  <div class="box">
+    <h2 style="margin-top:0">Lưu ý</h2>
+    <ul>
+      <li>Máy phải bật, trình duyệt mở và có <b>ít nhất một tab Codeforces</b> đang mở lúc đến giờ. Nhiều tab thì chỉ một tab nộp, không nộp trùng.</li>
+      <li>Đồng hồ máy lệch so với Codeforces thì script tự bù (dòng cuối của bảng cho biết lệch bao nhiêu).</li>
+      <li>Phiên đăng nhập hết hạn hoặc Cloudflare hiện ô "I'm human" lúc đến giờ thì không nộp được; script báo lỗi trong bảng chứ không im lặng.</li>
+      <li>Codeforces báo lỗi (ví dụ nộp trùng code) thì lỗi đó hiện nguyên văn trong bảng.</li>
+      <li>Code đã hẹn được lưu trong trình duyệt của bạn (localStorage của codeforces.com), không gửi đi đâu khác.</li>
+      <li>Hẹn giờ chỉ bấm nút hộ bạn; vẫn phải tuân luật của contest như bình thường.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
